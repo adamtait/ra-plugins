@@ -16,6 +16,17 @@ CLAUDE_BIN="${NPM_PREFIX}/bin/claude"
 [ -r /run/ra/env ] && set -a && . /run/ra/env && set +a
 
 [ "${RA_PLUGIN_CLAUDE_ENABLED:-false}" = "true" ] || exit 0
+
+# Persist the prefix in the user's ~/.npmrc. The install below only passes it
+# as a one-off env var, so every later `npm` call (including Claude Code's
+# auto-updater) fell back to the root-owned /usr prefix and failed with
+# no_permissions, pinning claude to its first-boot version. Runs before the
+# marker check so already-provisioned workstations pick it up on next boot.
+if [ "$(sudo -H -u "${USER_NAME}" npm config get prefix 2>/dev/null)" != "${NPM_PREFIX}" ]; then
+    sudo -H -u "${USER_NAME}" npm config set prefix "${NPM_PREFIX}" \
+        || echo "[claude-install] WARNING: could not persist npm prefix; auto-update may fail" >&2
+fi
+
 [ -e "${INSTALL_MARKER}" ] && exit 0
 [ -x "${CLAUDE_BIN}" ] && { touch "${INSTALL_MARKER}"; exit 0; }
 

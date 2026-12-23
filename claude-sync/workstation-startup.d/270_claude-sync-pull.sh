@@ -67,6 +67,11 @@ WS_ID_CACHE="${USER_HOME}/.ra-claude-sync/ws-id"
 CACHE_DIR="/var/cache/ra-claude-sync"
 STAGE="${CACHE_DIR}/stage"
 LOCK_FILE="/run/ra-claude-sync.pull.lock"
+# Machine-local files never imported from another namespace: a foreign
+# projects/<key>/bridge-pointer.json makes `claude remote-control` here
+# hijack that workstation's Remote Control environment. MUST stay in sync
+# with MACHINE_LOCAL_EXCLUDE in 271_*.sh.
+MACHINE_LOCAL_EXCLUDE='^(.*/)?bridge-pointer\.json$'
 
 # Tee both stdout and stderr through to the shared log file so a sync
 # regression leaves an auditable trail beyond the boot journal. A periodic
@@ -387,6 +392,7 @@ for ns in "${PULL_NS[@]}"; do
     for sub in projects todos plans session-env; do
         mkdir -p "${STAGE}/${sub}"
         if ! gcloud storage rsync --recursive \
+            --exclude="${MACHINE_LOCAL_EXCLUDE}" \
             "${ns}${sub}/" "${STAGE}/${sub}/" 2>>"${LOG_FILE}"; then
             # Only a failed projects/ sync counts against the namespace: the
             # others may legitimately not exist yet. A namespace that is not
@@ -402,6 +408,11 @@ for ns in "${PULL_NS[@]}"; do
         gcloud storage cp "${ns}claude.json" "${STAGE}/claudejson/${ns_id}.json" 2>>"${LOG_FILE}" || true
     fi
 done
+
+# Drop machine-local files from the stage before merging: namespaces pushed
+# before the push-side exclude existed still hold them in GCS, and the stage
+# persists between pulls. See MACHINE_LOCAL_EXCLUDE.
+find "${STAGE}" -type f -name 'bridge-pointer.json' -delete 2>>"${LOG_FILE}" || true
 
 # Merge staged directory content into ~/.claude using `cp -an` (archive +
 # no-clobber) so any newer local file wins. First-time fetches still

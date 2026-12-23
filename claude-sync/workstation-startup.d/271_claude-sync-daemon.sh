@@ -198,11 +198,21 @@ push_claude_json() {
     return 0
 }
 
+# Machine-local files that must never leave this workstation. Every ra
+# workstation uses the same paths (/home/user/workspace → project key
+# -home-user-workspace), so a synced projects/<key>/bridge-pointer.json lands
+# on every other workstation, and `claude remote-control` there re-registers
+# THIS machine's Remote Control environment and tries to adopt its session,
+# breaking rc on both machines. Python regex, matched against the path
+# relative to the rsync root. MUST stay in sync with 270_*.sh.
+MACHINE_LOCAL_EXCLUDE='^(.*/)?bridge-pointer\.json$'
+
 push_once() {
     local ok=1 sub
     for sub in projects todos plans session-env; do
         if [ -d "${USER_HOME}/.claude/${sub}" ]; then
             gcloud storage rsync --recursive \
+                --exclude="${MACHINE_LOCAL_EXCLUDE}" \
                 "${USER_HOME}/.claude/${sub}/" "${PREFIX}/${sub}/" || ok=0
         fi
     done
