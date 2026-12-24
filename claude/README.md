@@ -48,6 +48,26 @@ OAuth is recommended. In `apikey` mode the key is delivered through a helper scr
 rather than persisted in the environment. Rotate a credential by re-running install
 with `--force`.
 
+### Logging in from a browser
+
+Remote Control needs a full claude.ai login; the `oauth` token and an API key don't work for it. If you
+can't paste into the terminal (for example, the web IDE on a phone), run this on the workstation:
+
+```bash
+$ claude-login-web
+Open: https://8765-<workstation-host>/
+```
+
+Open that address, tap the sign-in link, and paste the code into the page. The address is the web IDE's
+own with the leading `80-` changed to `8765-`. The page stops after a successful login or 60 minutes.
+
+- Extra arguments go to `claude auth login` (e.g. `--console`, `--sso`). Set `CLAUDE_LOGIN_PORT` to change
+  the port.
+- It listens on all interfaces, because the Cloud Workstations gateway requires that. The gateway only lets
+  in Google accounts with access to the workstation.
+- `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` override a stored login. If either is set in your shell,
+  `unset` it before starting `claude` or `claude remote-control`.
+
 ## Pairs well with
 
 [`claude-sync`](../claude-sync/) syncs `~/.claude/` (session transcripts, todos, plans,
